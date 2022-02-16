@@ -294,6 +294,7 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
                         case Utilities.KEY_RECENTS_OPACITY:
                         case Utilities.KEY_APP_DRAWER_OPACITY:
                         case Utilities.KEY_BLUR_DEPTH:
+                        case Utilities.KEY_STATUS_BAR:
                             mPendingRestart = true;
                             break;
                     }
