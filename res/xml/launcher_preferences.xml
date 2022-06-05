@@ -186,6 +186,15 @@
             android:persistent="true" />
 
         <com.android.launcher3.settings.preferences.CustomSeekBarPreference
+            android:key="pref_row_height"
+            android:title="@string/row_height_title"
+            android:persistent="true"
+            android:max="150"
+            android:min="75"
+            launcher:units="%"
+            android:defaultValue="100" />
+
+        <com.android.launcher3.settings.preferences.CustomSeekBarPreference
             android:key="pref_custom_icon_size"
             android:title="@string/icon_size_title"
             android:persistent="true"
