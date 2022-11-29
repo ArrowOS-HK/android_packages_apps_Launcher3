@@ -290,6 +290,7 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
                         case Utilities.KEY_SHOW_QUICKSPACE_DETAILED_WEATHER:
                         case Utilities.KEY_SHOW_QUICKSPACE_PSONALITY:
                         case Utilities.KEY_QUICKSPACE_SHOW_CITY:
+                        case Utilities.KEY_DRAWER_SEARCH:
                             mPendingRestart = true;
                             break;
                     }
