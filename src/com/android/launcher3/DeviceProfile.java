@@ -364,7 +364,6 @@ public class DeviceProfile {
             startAlignTaskbar = inv.startAlignTaskbar[mTypeIndex];
         }
 
-        SharedPreferences prefs = LauncherPrefs.getPrefs(context.getApplicationContext());
         allAppsCellHeightMultiplier =
                     (float) prefs.getInt(KEY_ROW_HEIGHT, 100) / 100F;
         allAppsIconText = prefs.getBoolean(InvariantDeviceProfile.KEY_SHOW_DRAWER_LABELS, true);
