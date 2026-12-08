@@ -24,6 +24,10 @@ import android.app.Activity;
 import android.app.ActivityManagerNative;
 import android.app.ActivityOptions;
 import android.app.IActivityManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Rect;
@@ -200,6 +204,10 @@ public interface TaskShortcutFactory {
     class FreeformSystemShortcut extends SystemShortcut<BaseDraggingActivity> {
         private static final String TAG = "FreeformSystemShortcut";
 
+        private static final String LMO_FREEFORM_PACKAGE = "com.libremobileos.freeform";
+        private static final String LMO_FREEFORM_ACTION =
+                "com.libremobileos.freeform.START_FREEFORM";
+
         private Handler mHandler;
 
         private final RecentsView mRecentsView;
@@ -232,6 +240,11 @@ public interface TaskShortcutFactory {
 
         private void startActivity() {
             final Task.TaskKey taskKey = mTaskView.getTask().key;
+            if (tryStartLmoFreeform(taskKey)) {
+                mTarget.getStatsLogManager().logger().withItemInfo(mTaskView.getItemInfo())
+                        .log(mLauncherEvent);
+                return;
+            }
             final int taskId = taskKey.id;
             final ActivityOptions options = makeLaunchOptions(mTarget);
             if (options != null) {
@@ -277,6 +290,46 @@ public interface TaskShortcutFactory {
                 mTarget.getStatsLogManager().logger().withItemInfo(mTaskView.getItemInfo())
                         .log(mLauncherEvent);
             }
+        }
+
+        private boolean tryStartLmoFreeform(Task.TaskKey taskKey) {
+            if (!hasLmoFreeformReceiver(mTarget)) {
+                return false;
+            }
+            ComponentName component = taskKey.getComponent() != null
+                    ? taskKey.getComponent()
+                    : taskKey.sourceComponent;
+            String packageName = component != null
+                    ? component.getPackageName()
+                    : taskKey.getPackageName();
+            if (packageName == null || packageName.isEmpty()) {
+                return false;
+            }
+            String activityName = component != null ? component.getClassName() : "";
+            if (activityName.isEmpty()) {
+                Intent launchIntent = mTarget.getPackageManager()
+                        .getLaunchIntentForPackage(packageName);
+                if (launchIntent != null && launchIntent.getComponent() != null) {
+                    activityName = launchIntent.getComponent().getClassName();
+                }
+            }
+            if (activityName.isEmpty()) {
+                return false;
+            }
+            Intent intent = new Intent(LMO_FREEFORM_ACTION)
+                    .setPackage(LMO_FREEFORM_PACKAGE)
+                    .putExtra("packageName", packageName)
+                    .putExtra("activityName", activityName)
+                    .putExtra("userId", taskKey.userId)
+                    .putExtra("taskId", taskKey.id);
+            mTarget.sendBroadcastAsUser(intent, UserHandle.CURRENT);
+            return true;
+        }
+
+        static boolean hasLmoFreeformReceiver(Context context) {
+            Intent query = new Intent(LMO_FREEFORM_ACTION).setPackage(LMO_FREEFORM_PACKAGE);
+            PackageManager pm = context.getPackageManager();
+            return pm != null && !pm.queryBroadcastReceivers(query, 0).isEmpty();
         }
 
         /**
@@ -377,7 +430,8 @@ public interface TaskShortcutFactory {
         }
 
         private boolean isAvailable(BaseDraggingActivity activity, int displayId) {
-            return ActivityManagerWrapper.getInstance().supportsFreeformMultiWindow(activity)
+            return (FreeformSystemShortcut.hasLmoFreeformReceiver(activity)
+                    || ActivityManagerWrapper.getInstance().supportsFreeformMultiWindow(activity))
                     && !SystemProperties.getBoolean("persist.wm.debug.desktop_mode", false)
                     && !SystemProperties.getBoolean("persist.wm.debug.desktop_mode_2", false);
         }
