@@ -52,8 +52,7 @@ import java.lang.Runnable;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
-
-import com.google.common.util.concurrent.ListenableFuture;
+import java.util.concurrent.Future;
 
 public class MemInfoView extends TextView {
 
@@ -88,7 +87,7 @@ public class MemInfoView extends TextView {
 
     private ActivityManager.MemoryInfo memInfo;
     private MemInfoReader mMemInfoReader;
-    private ListenableFuture<?> mFuture;
+    private Future<?> mFuture;
 
     private Context mContext;
 
@@ -107,7 +106,6 @@ public class MemInfoView extends TextView {
 
         mMemInfoText = context.getResources().getString(R.string.meminfo_text);
         setListener(context);
-        setTextColor(0xFFFFFFFF);
     }
 
     /* Hijack this method to detect visibility rather than

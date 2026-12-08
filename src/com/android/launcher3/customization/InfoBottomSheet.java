@@ -117,6 +117,9 @@ public class InfoBottomSheet extends WidgetsBottomSheet {
 
         public void loadForApp(ItemInfo itemInfo) {
             mComponent = itemInfo.getTargetComponent();
+            if (mComponent == null) {
+                return;
+            }
             mItemInfo = itemInfo;
             mKey = new ComponentKey(mComponent, itemInfo.user);
 
@@ -137,6 +140,9 @@ public class InfoBottomSheet extends WidgetsBottomSheet {
                 Intent marketIntent = extractor.getMarketIntent();
 
                 MAIN_EXECUTOR.execute(() -> {
+                    if (!isAdded()) {
+                        return;
+                    }
                     Preference sourcePref = findPreference(KEY_SOURCE);
                     Preference lastUpdatePref = findPreference(KEY_LAST_UPDATE);
                     Preference versionPref = findPreference(KEY_VERSION);
