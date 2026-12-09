@@ -77,6 +77,8 @@
         <favorite
             launcher:packageName="com.oplus.camera"
             launcher:className="com.oplus.camera.Camera" />
+        <favorite launcher:uri="#Intent;action=android.media.action.STILL_IMAGE_CAMERA;end" />
+        <favorite launcher:uri="#Intent;action=android.intent.action.CAMERA_BUTTON;end" />
     </resolve>
 
 </favorites>
