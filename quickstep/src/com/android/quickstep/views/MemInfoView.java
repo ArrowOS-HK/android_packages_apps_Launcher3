@@ -22,6 +22,7 @@ import static com.android.launcher3.util.NavigationMode.TWO_BUTTONS;
 import static com.android.launcher3.util.NavigationMode.THREE_BUTTONS;
 
 import android.app.ActivityManager;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Debug;
@@ -180,7 +181,17 @@ public class MemInfoView extends TextView {
             Intent intent = new Intent(Intent.ACTION_MAIN);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             intent.setClassName("com.android.settings", "com.android.settings.Settings$DevRunningServicesActivity");
-            context.startActivity(intent);
+            try {
+                context.startActivity(intent);
+            } catch (ActivityNotFoundException e) {
+                Intent fallback = new Intent(Intent.ACTION_MAIN);
+                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                fallback.setClassName("com.android.settings", "com.android.settings.Settings$RunningServicesActivity");
+                try {
+                    context.startActivity(fallback);
+                } catch (ActivityNotFoundException ignored) {
+                }
+            }
         });
     }
 
