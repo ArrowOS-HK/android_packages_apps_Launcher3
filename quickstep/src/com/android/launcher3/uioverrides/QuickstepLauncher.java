@@ -238,6 +238,15 @@ public class QuickstepLauncher extends Launcher {
 
     private boolean mEnableWidgetDepth;
 
+    private void hideStatusBarIfDisabled() {
+        if (!Utilities.showStatusbarEnabled(getApplicationContext()) && !isInState(OVERVIEW)) {
+            var controller = getWindow().getDecorView().getWindowInsetsController();
+            if (controller != null) {
+                controller.hide(WindowInsetsCompat.Type.statusBars());
+            }
+        }
+    }
+
     private StateListener noStatusBarStateListener = new StateManager.StateListener<LauncherState>() {
         @Override
         public void onStateTransitionStart(LauncherState toState) {
@@ -252,10 +261,7 @@ public class QuickstepLauncher extends Launcher {
         @Override
         public void onStateTransitionComplete(LauncherState finalState) {
             if (finalState != OVERVIEW) {
-                var controller = getWindow().getDecorView().getWindowInsetsController();
-                if (controller != null) {
-                    controller.hide(WindowInsetsCompat.Type.statusBars());
-                }
+                hideStatusBarIfDisabled();
             }
         }
     };
@@ -694,8 +700,15 @@ public class QuickstepLauncher extends Launcher {
 
 
     @Override
+    public void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        hideStatusBarIfDisabled();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        getWindow().getDecorView().post(this::hideStatusBarIfDisabled);
 
         if (mLauncherUnfoldAnimationController != null) {
             mLauncherUnfoldAnimationController.onResume();

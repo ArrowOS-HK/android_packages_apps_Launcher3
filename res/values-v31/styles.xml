@@ -76,6 +76,7 @@
 
     <style name="HomeSettings.CategoryTitle" parent="@android:style/TextAppearance.Material.Body2">
         <item name="android:fontFamily">google-sans-text-medium</item>
+        <item name="android:textColor">?android:attr/colorAccent</item>
     </style>
 
     <style name="HomeSettings.CollapsingToolbar" parent="@style/Theme.MaterialComponents.DayNight">

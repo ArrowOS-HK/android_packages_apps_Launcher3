@@ -26,6 +26,7 @@ import static com.android.launcher3.config.FeatureFlags.IS_STUDIO_BUILD;
 import static com.android.launcher3.states.RotationHelper.ALLOW_ROTATION_PREFERENCE_KEY;
 import static com.android.launcher3.util.Themes.isThemedIconEnabled;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.Context;
@@ -34,9 +35,11 @@ import android.content.pm.PackageManager;
 import android.content.pm.PackageManager.ResolveInfoFlags;
 import android.content.pm.ResolveInfo;
 import android.content.SharedPreferences;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.TypedValue;
 import android.view.MenuItem;
 import android.view.View;
 
@@ -53,7 +56,10 @@ import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceFragmentCompat.OnPreferenceStartFragmentCallback;
 import androidx.preference.PreferenceFragmentCompat.OnPreferenceStartScreenCallback;
 import androidx.preference.PreferenceGroup.PreferencePositionCallback;
+import androidx.preference.PreferenceGroupAdapter;
 import androidx.preference.PreferenceScreen;
+import androidx.preference.PreferenceViewHolder;
+import androidx.preference.SwitchPreference;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.launcher3.DeviceProfile;
@@ -74,6 +80,7 @@ import com.android.launcher3.uioverrides.flags.DeveloperOptionsFragment;
 import com.android.launcher3.uioverrides.plugins.PluginManagerWrapper;
 import com.android.launcher3.util.AppReloader;
 import com.android.launcher3.util.DisplayController;
+import com.android.launcher3.util.Themes;
 
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
 
@@ -221,6 +228,36 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
 
         private boolean mPendingRestart = false;
 
+        private final SharedPreferences.OnSharedPreferenceChangeListener mPrefListener =
+                (sharedPrefs, key) -> {
+                    if (key == null) {
+                        return;
+                    }
+                    switch (key) {
+                        case Themes.KEY_THEMED_ICONS:
+                            updateThemeAllAppsIconsPref();
+                            break;
+                        case Utilities.KEY_STATUS_BAR:
+                            mPendingRestart = true;
+                            restartLauncherImmediately();
+                            break;
+                        case KEY_HOTSEAT_QSB:
+                        case Utilities.DESKTOP_SHOW_QUICKSPACE:
+                        case Utilities.KEY_SHOW_ALT_QUICKSPACE:
+                        case Utilities.KEY_SHOW_QUICKSPACE_NOWPLAYING:
+                        case Utilities.KEY_SHOW_QUICKSPACE_WEATHER:
+                        case Utilities.KEY_SHOW_QUICKSPACE_DETAILED_WEATHER:
+                        case Utilities.KEY_SHOW_QUICKSPACE_PSONALITY:
+                        case Utilities.KEY_QUICKSPACE_SHOW_CITY:
+                        case Utilities.KEY_DRAWER_SEARCH:
+                        case Utilities.KEY_RECENTS_OPACITY:
+                        case Utilities.KEY_APP_DRAWER_OPACITY:
+                        case Utilities.KEY_BLUR_DEPTH:
+                            mPendingRestart = true;
+                            break;
+                    }
+                };
+
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             final Bundle args = getArguments();
@@ -279,42 +316,161 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
                 mWeatherPref.setSummary(R.string.quick_event_ambient_weather_enabled_info);
             }
 
-            LauncherPrefs.getPrefs(getContext()).registerOnSharedPreferenceChangeListener(
-                (sharedPrefs, key) -> {
-                    switch (key) {
-                        case KEY_HOTSEAT_QSB:
-                        case Utilities.DESKTOP_SHOW_QUICKSPACE:
-                        case Utilities.KEY_SHOW_ALT_QUICKSPACE:
-                        case Utilities.KEY_SHOW_QUICKSPACE_NOWPLAYING:
-                        case Utilities.KEY_SHOW_QUICKSPACE_WEATHER:
-                        case Utilities.KEY_SHOW_QUICKSPACE_DETAILED_WEATHER:
-                        case Utilities.KEY_SHOW_QUICKSPACE_PSONALITY:
-                        case Utilities.KEY_QUICKSPACE_SHOW_CITY:
-                        case Utilities.KEY_DRAWER_SEARCH:
-                        case Utilities.KEY_RECENTS_OPACITY:
-                        case Utilities.KEY_APP_DRAWER_OPACITY:
-                        case Utilities.KEY_BLUR_DEPTH:
-                        case Utilities.KEY_STATUS_BAR:
-                            mPendingRestart = true;
-                            break;
-                    }
-                }
-            );
+            LauncherPrefs.getPrefs(requireContext().getApplicationContext())
+                    .registerOnSharedPreferenceChangeListener(mPrefListener);
+        }
+
+        private void restartLauncherImmediately() {
+            final Context appContext = requireContext().getApplicationContext();
+            Runnable doRestart = () -> {
+                mPendingRestart = false;
+                LauncherPrefs.getPrefs(appContext).edit().commit();
+                Utilities.restart();
+            };
+            View view = getView();
+            if (view != null) {
+                view.postDelayed(doRestart, 150);
+            } else {
+                doRestart.run();
+            }
         }
 
         @Override
         public void onViewCreated(View view, Bundle savedInstanceState) {
             super.onViewCreated(view, savedInstanceState);
-            View listView = getListView();
-            final int bottomPadding = listView.getPaddingBottom();
+            setDivider(null);
+            setDividerHeight(0);
+            RecyclerView listView = getListView();
+            int sidePadding = dpToPx(16);
+            int topPadding = dpToPx(8);
+            final int bottomPadding = listView.getPaddingBottom() + dpToPx(16);
+            listView.setClipToPadding(false);
+            listView.setPadding(sidePadding, topPadding, sidePadding, bottomPadding);
+            listView.addItemDecoration(new CardSpacingItemDecoration(
+                    dpToPx(2), dpToPx(10), dpToPx(4)));
             listView.setOnApplyWindowInsetsListener((v, insets) -> {
                 v.setPadding(
-                        v.getPaddingLeft(),
-                        v.getPaddingTop(),
-                        v.getPaddingRight(),
+                        sidePadding,
+                        topPadding,
+                        sidePadding,
                         bottomPadding + insets.getSystemWindowInsetBottom());
                 return insets.consumeSystemWindowInsets();
             });
+        }
+
+        @Override
+        public void onDestroy() {
+            Context context = getContext();
+            if (context != null) {
+                LauncherPrefs.getPrefs(context.getApplicationContext())
+                        .unregisterOnSharedPreferenceChangeListener(mPrefListener);
+            }
+            super.onDestroy();
+        }
+
+        @SuppressLint("RestrictedApi")
+        @Override
+        protected RecyclerView.Adapter onCreateAdapter(PreferenceScreen preferenceScreen) {
+            return new CardPreferenceAdapter(preferenceScreen);
+        }
+
+        private int dpToPx(int dp) {
+            return Math.round(TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP, dp, getResources().getDisplayMetrics()));
+        }
+
+        @SuppressLint("RestrictedApi")
+        private class CardPreferenceAdapter extends PreferenceGroupAdapter {
+            private final int mCardPaddingHorizontal = dpToPx(16);
+
+            CardPreferenceAdapter(PreferenceScreen preferenceScreen) {
+                super(preferenceScreen);
+            }
+
+            @Override
+            public void onBindViewHolder(@NonNull PreferenceViewHolder holder, int position) {
+                super.onBindViewHolder(holder, position);
+                holder.setDividerAllowedAbove(false);
+                holder.setDividerAllowedBelow(false);
+
+                Preference item = getItem(position);
+                if (item instanceof PreferenceCategory) {
+                    holder.itemView.setBackground(null);
+                    holder.itemView.setPaddingRelative(
+                            mCardPaddingHorizontal,
+                            holder.itemView.getPaddingTop(),
+                            mCardPaddingHorizontal,
+                            dpToPx(4));
+                    return;
+                }
+
+                boolean isFirst = position == 0
+                        || getItem(position - 1) instanceof PreferenceCategory;
+                boolean isLast = position == getItemCount() - 1
+                        || getItem(position + 1) instanceof PreferenceCategory;
+
+                final int bgRes;
+                if (isFirst && isLast) {
+                    bgRes = R.drawable.home_settings_card_single;
+                } else if (isFirst) {
+                    bgRes = R.drawable.home_settings_card_top;
+                } else if (isLast) {
+                    bgRes = R.drawable.home_settings_card_bottom;
+                } else {
+                    bgRes = R.drawable.home_settings_card_middle;
+                }
+                holder.itemView.setBackgroundResource(bgRes);
+                holder.itemView.setPaddingRelative(
+                        mCardPaddingHorizontal,
+                        holder.itemView.getPaddingTop(),
+                        mCardPaddingHorizontal,
+                        holder.itemView.getPaddingBottom());
+            }
+        }
+
+        private static class CardSpacingItemDecoration extends RecyclerView.ItemDecoration {
+            private final int mCardGapPx;
+            private final int mCategoryTopGapPx;
+            private final int mCategoryBottomGapPx;
+
+            CardSpacingItemDecoration(int cardGapPx, int categoryTopGapPx, int categoryBottomGapPx) {
+                mCardGapPx = cardGapPx;
+                mCategoryTopGapPx = categoryTopGapPx;
+                mCategoryBottomGapPx = categoryBottomGapPx;
+            }
+
+            @Override
+            public void getItemOffsets(@NonNull Rect outRect, @NonNull View view,
+                    @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+                int position = parent.getChildAdapterPosition(view);
+                if (position == RecyclerView.NO_POSITION) {
+                    return;
+                }
+                RecyclerView.Adapter<?> adapter = parent.getAdapter();
+                if (!(adapter instanceof PreferenceGroupAdapter)) {
+                    return;
+                }
+                @SuppressLint("RestrictedApi")
+                Preference item = ((PreferenceGroupAdapter) adapter).getItem(position);
+                if (item instanceof PreferenceCategory) {
+                    outRect.top = position == 0 ? 0 : mCategoryTopGapPx;
+                    outRect.bottom = mCategoryBottomGapPx;
+                    return;
+                }
+                boolean isFirst = position == 0 || isCategoryAt((PreferenceGroupAdapter) adapter, position - 1);
+                if (isFirst && position > 0
+                        && !isCategoryAt((PreferenceGroupAdapter) adapter, position - 1)) {
+                    outRect.top = mCategoryTopGapPx;
+                } else if (!isFirst) {
+                    outRect.top = mCardGapPx;
+                }
+            }
+
+            @SuppressLint("RestrictedApi")
+            private static boolean isCategoryAt(PreferenceGroupAdapter adapter, int position) {
+                return position >= 0 && position < adapter.getItemCount()
+                        && adapter.getItem(position) instanceof PreferenceCategory;
+            }
         }
 
         @Override
@@ -375,6 +531,19 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
                         return true;
                     });
                     updateIconPackOption();
+                    return true;
+
+                case Themes.KEY_THEMED_ICONS:
+                    if (preference instanceof SwitchPreference) {
+                        ((SwitchPreference) preference).setChecked(
+                                isThemedIconEnabled(getContext()));
+                    }
+                    preference.setOnPreferenceChangeListener((pref, newValue) -> {
+                        boolean enabled = Boolean.TRUE.equals(newValue);
+                        LauncherPrefs.get(getContext()).put(LauncherPrefs.THEMED_ICONS, enabled);
+                        updateThemeAllAppsIconsPref(enabled);
+                        return true;
+                    });
                     return true;
 
                 case InvariantDeviceProfile.KEY_ALLAPPS_THEMED_ICONS:
@@ -450,10 +619,13 @@ public class SettingsActivity extends CollapsingToolbarBaseActivity
         }
 
         private void updateThemeAllAppsIconsPref() {
+            updateThemeAllAppsIconsPref(isThemedIconEnabled(getContext()));
+        }
+
+        private void updateThemeAllAppsIconsPref(boolean enabled) {
             if (mThemeAllAppsIconsPref == null) {
                 return;
             }
-            boolean enabled = isThemedIconEnabled(getContext());
             mThemeAllAppsIconsPref.setEnabled(enabled);
             mThemeAllAppsIconsPref.setSummary(enabled ? null : getContext().getString(
                     R.string.themed_icons_disabled_summary));

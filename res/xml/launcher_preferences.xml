@@ -201,6 +201,13 @@
             android:title="@string/icon_pack_title" />
 
         <SwitchPreference
+            android:key="themed_icons"
+            android:title="@string/themed_icons_title"
+            android:summary="@string/themed_icons_summary"
+            android:defaultValue="false"
+            android:persistent="false" />
+
+        <SwitchPreference
             android:key="pref_desktop_show_labels"
             android:title="@string/desktop_show_labels"
             android:defaultValue="true"

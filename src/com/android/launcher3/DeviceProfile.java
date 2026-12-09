@@ -223,6 +223,7 @@ public class DeviceProfile {
     public final int numShownAllAppsColumns;
     public float allAppsIconTextSizePx;
     private float allAppsCellHeightMultiplier;
+    private int mAllAppsMaxLines;
     private boolean allAppsIconText;
 
     // Overview
@@ -366,6 +367,7 @@ public class DeviceProfile {
 
         allAppsCellHeightMultiplier =
                     (float) prefs.getInt(KEY_ROW_HEIGHT, 100) / 100F;
+        mAllAppsMaxLines = Math.max(1, prefs.getInt(InvariantDeviceProfile.KEY_MAX_LINES, 1));
         allAppsIconText = prefs.getBoolean(InvariantDeviceProfile.KEY_SHOW_DRAWER_LABELS, true);
 
         edgeMarginPx = res.getDimensionPixelSize(R.dimen.dynamic_grid_edge_margin);
@@ -857,9 +859,10 @@ public class DeviceProfile {
      * Re-computes the all-apps cell size to be independent of workspace
      */
     public void autoResizeAllAppsCells() {
-        int textHeight = Utilities.calculateTextHeight(allAppsIconTextSizePx);
-        int topBottomPadding = textHeight;
-        int baseCellHeight = allAppsIconSizePx + allAppsIconDrawablePaddingPx
+        int lineHeight = Utilities.calculateTextHeight(allAppsIconTextSizePx);
+        int textHeight = allAppsIconText ? lineHeight * mAllAppsMaxLines : 0;
+        int topBottomPadding = lineHeight;
+        int baseCellHeight = allAppsIconSizePx + (allAppsIconText ? allAppsIconDrawablePaddingPx : 0)
                 + textHeight + (topBottomPadding * 2);
         allAppsCellHeightPx = (int) (baseCellHeight * allAppsCellHeightMultiplier);
         applySquareAllAppsCellsIfNeeded();
@@ -1107,8 +1110,13 @@ public class DeviceProfile {
                 }
             }
 
-            int cellContentHeight = allAppsIconSizePx
-                    + Utilities.calculateTextHeight(allAppsIconTextSizePx) + allAppsBorderSpacePx.y;
+            int labelHeight = allAppsIconText
+                    ? allAppsIconDrawablePaddingPx
+                            + (Utilities.calculateTextHeight(allAppsIconTextSizePx) * mAllAppsMaxLines)
+                    : 0;
+            int minBorderSpaceY =
+                    (int) (allAppsBorderSpacePx.y * Math.min(1f, allAppsCellHeightMultiplier));
+            int cellContentHeight = allAppsIconSizePx + labelHeight + minBorderSpaceY;
             if (allAppsCellHeightPx < cellContentHeight) {
                 // Increase allAppsCellHeight to fit its content.
                 allAppsCellHeightPx = cellContentHeight;

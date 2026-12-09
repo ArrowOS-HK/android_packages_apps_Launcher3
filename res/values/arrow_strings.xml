@@ -70,9 +70,13 @@
     <string name="icon_pack_add">Install more</string>
     <string name="icon_pack_no_market">There\'s no available app store</string>
 
+    <!-- Themed icons -->
+    <string name="themed_icons_title">Themed icons</string>
+    <string name="themed_icons_summary">Apply Material You theme colors to supported home screen icons</string>
+
     <!-- All apps themed icons -->
     <string name="pref_allapps_themed_icons">Themed icons in drawer</string>
-    <string name="themed_icons_disabled_summary">Themed icons are turned off in Wallpaper &amp; style</string>
+    <string name="themed_icons_disabled_summary">Themed icons are turned off</string>
 
     <!-- Faster statusbar expansion -->
     <string name="faster_sb_expansion_title">Faster status bar expansion</string>

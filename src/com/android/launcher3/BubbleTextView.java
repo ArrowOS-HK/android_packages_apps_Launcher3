@@ -249,7 +249,11 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             defaultIconSize = grid.iconSizePx;
             mShouldShowLabel = prefs.getBoolean(KEY_SHOW_DESKTOP_LABELS, true);
         }
-        mMaxLines = prefs.getInt(KEY_MAX_LINES, 1);
+        mMaxLines = Math.max(1, prefs.getInt(KEY_MAX_LINES, 1));
+        if (shouldUseMultiLine()) {
+            setSingleLine(false);
+            setMaxLines(mMaxLines);
+        }
 
         mCenterVertically = a.getBoolean(R.styleable.BubbleTextView_centerVertically, false);
 
@@ -290,7 +294,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         setBackground(null);
         if (mMaxLines > 1 || FeatureFlags.ENABLE_TWOLINE_ALLAPPS.get()
                 || FeatureFlags.ENABLE_TWOLINE_DEVICESEARCH.get()) {
+            setSingleLine(true);
             setMaxLines(1);
+            mLastModifiedText = null;
         }
 
         setTag(null);
@@ -424,7 +430,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         CharSequence label = info.title;
         if (label != null) {
             mLastOriginalText = label;
-            mLastModifiedText = mLastOriginalText;
+            mLastModifiedText = shouldUseMultiLine() ? null : mLastOriginalText;
             mBreakPointsIntArray = StringMatcherUtility.getListOfBreakpoints(label, MATCHER);
             if (mShouldShowLabel) {
                 setText(label);
@@ -679,22 +685,28 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         mCenterVertically = centerVertically;
     }
 
+    private boolean shouldUseMultiLine() {
+        return mMaxLines > 1 && mShouldShowLabel && (mDisplay == DISPLAY_ALL_APPS
+                || mDisplay == DISPLAY_WORKSPACE || mDisplay == DISPLAY_FOLDER);
+    }
+
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         if (mCenterVertically) {
             Paint.FontMetrics fm = getPaint().getFontMetrics();
-            int cellHeightPx = mIconSize + getCompoundDrawablePadding() +
-                    (int) Math.ceil(fm.bottom - fm.top);
+            int lineHeight = (int) Math.ceil(fm.bottom - fm.top);
+            int labelLines = mShouldShowLabel ? mMaxLines : 0;
+            int cellHeightPx = mIconSize
+                    + (mShouldShowLabel ? getCompoundDrawablePadding() : 0)
+                    + (lineHeight * labelLines);
             int height = MeasureSpec.getSize(heightMeasureSpec);
-            setPadding(getPaddingLeft(), (height - cellHeightPx) / 2, getPaddingRight(),
-                    getPaddingBottom());
+            setPadding(getPaddingLeft(), Math.max(getPaddingBottom(), (height - cellHeightPx) / 2),
+                    getPaddingRight(), getPaddingBottom());
         }
-        // only apply two line for all_apps
-        if (mMaxLines == 3 && mDisplay == DISPLAY_ALL_APPS) {
+        if (shouldUseMultiLine()) {
             setSingleLine(false);
-            setMaxLines(3);
-        } else if ((mMaxLines == 2 && mDisplay == DISPLAY_ALL_APPS)
-                || ((FeatureFlags.ENABLE_TWOLINE_ALLAPPS.get() && mDisplay == DISPLAY_ALL_APPS)
+            setMaxLines(mMaxLines);
+        } else if (((FeatureFlags.ENABLE_TWOLINE_ALLAPPS.get() && mDisplay == DISPLAY_ALL_APPS)
                 || (FeatureFlags.ENABLE_TWOLINE_DEVICESEARCH.get()
                 && mDisplay == DISPLAY_SEARCH_RESULT)) && (mLastOriginalText != null)) {
             CharSequence modifiedString = modifyTitleToSupportMultiLine(
